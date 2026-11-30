@@ -49,6 +49,7 @@ model User {
   image         String?
   systemRole         SystemRole @default(USER)
   hrAccess           Boolean    @default(false)
+  expenseAdmin       Boolean    @default(false)
   holidayCountryCode String?
   slackUserId        String?
   slackEmail         String?
@@ -143,6 +144,10 @@ model User {
   showroomNotifications      ShowroomNotifyUser[] @relation("ShowroomNotifyUser")
   showroomsResponsible       Showroom[]          @relation("ShowroomResponsible")
   showroomChecksResponsible  ShowroomCheck[]     @relation("ShowroomCheckResponsible")
+
+  expenseEventsCreated       ExpenseEvent[]      @relation("ExpenseEventCreator")
+  expensesSubmitted          Expense[]           @relation("ExpenseSubmitter")
+  expensesReviewed           Expense[]           @relation("ExpenseReviewer")
 }
 
 model Account {
@@ -584,6 +589,90 @@ model GatewaySheetRecord {
   @@index([market])
   @@index([clientType])
   @@index([newVsRepeat])
+}
+
+// ---- Expenses (owner: gateway) ----
+
+enum ExpenseEventStatus {
+  OPEN
+  CLOSED
+}
+
+enum ExpenseCurrency {
+  GBP
+  EUR
+  BGN
+  USD
+}
+
+enum ExpenseCategory {
+  TRAVEL
+  ACCOMMODATION
+  MEALS
+  SUPPLIES
+  SOFTWARE
+  OTHER
+}
+
+enum ExpensePaymentMethod {
+  PERSONAL
+  COMPANY_CARD
+}
+
+enum ExpenseStatus {
+  SUBMITTED
+  APPROVED
+  REIMBURSED
+  REJECTED
+}
+
+model ExpenseEvent {
+  id          String             @id @default(cuid())
+  name        String
+  description String?            @db.Text
+  startDate   DateTime?          @db.Date
+  endDate     DateTime?          @db.Date
+  status      ExpenseEventStatus @default(OPEN)
+  createdById String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  createdBy User?     @relation("ExpenseEventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  expenses  Expense[]
+
+  @@index([status, startDate])
+}
+
+model Expense {
+  id                String               @id @default(cuid())
+  userId            String
+  eventId           String?
+  expenseDate       DateTime             @db.Date
+  amount            Decimal              @db.Decimal(12, 2)
+  currency          ExpenseCurrency      @default(GBP)
+  category          ExpenseCategory      @default(OTHER)
+  paymentMethod     ExpensePaymentMethod @default(PERSONAL)
+  description       String               @default("") @db.Text
+  status            ExpenseStatus        @default(SUBMITTED)
+  reviewedById      String?
+  reviewedAt        DateTime?
+  rejectionReason   String?              @db.Text
+  reimbursedAt      DateTime?
+  receiptStorageKey String
+  receiptFileName   String
+  receiptMimeType   String
+  receiptSize       Int
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  user       User          @relation("ExpenseSubmitter", fields: [userId], references: [id], onDelete: Cascade)
+  event      ExpenseEvent? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  reviewedBy User?         @relation("ExpenseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, expenseDate])
+  @@index([eventId, status])
+  @@index([status, expenseDate])
+  @@index([reviewedById])
 }
 
 // ---- Vacation tracking (owner: hols) ----

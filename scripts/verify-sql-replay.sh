@@ -88,6 +88,7 @@ REPLAY=(
   scripts/drop-unused-factory-option-tables.sql
   scripts/add-mrp-movement-idempotency-key.sql
   scripts/sales-xero-invoice-due-dates.sql
+  scripts/add-expense-tracking.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the
