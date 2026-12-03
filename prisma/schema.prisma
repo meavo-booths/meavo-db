@@ -110,6 +110,9 @@ model User {
   clientsMerged              Client[]             @relation("ClientMergedBy")
   clientMergesPerformed      ClientMergeAudit[]    @relation("ClientMergeActor")
   salesRepIdentities          SalesRepIdentity[]
+  mcpOAuthCodes               McpOAuthCode[]
+  mcpOAuthTokens              McpOAuthToken[]
+  mcpToolCalls                McpToolCallLog[]
 
   featureRequestsAuthored FeatureRequest[]     @relation("FeatureRequestAuthor")
   featureRequestVotes     FeatureRequestVote[]
@@ -2688,6 +2691,105 @@ model SalesRevenueTarget {
   updatedAt   DateTime @updatedAt
 
   @@unique([year, month, market])
+}
+
+// ---- AI connector / MCP (owner: sales) ----
+// Sign-in and usage log for the connector that AI apps (Claude, ChatGPT, Gemini)
+// add as a remote MCP server. Codes, tokens and client secrets are stored as
+// SHA-256 hashes only; the plain values are never written.
+
+/// An AI app allowed to start the connector sign-in.
+model McpOAuthClient {
+  id           String    @id @default(cuid())
+  /// The OAuth client_id: a random id for a self-registered client, or the
+  /// client's metadata document URL.
+  clientId     String    @unique
+  name         String
+  redirectUris String[]
+  /// "dynamic" (self-registered) | "metadata" (client-ID metadata document) |
+  /// "preset" (created by an admin for an app that cannot register itself).
+  registration String
+  /// Null for public clients, which prove themselves with PKCE alone.
+  secretHash   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  lastUsedAt   DateTime?
+
+  codes  McpOAuthCode[]
+  tokens McpOAuthToken[]
+}
+
+/// One-time sign-in code, exchanged once for tokens within a few minutes.
+model McpOAuthCode {
+  id            String    @id @default(cuid())
+  codeHash      String    @unique
+  clientRowId   String
+  userId        String
+  redirectUri   String
+  codeChallenge String
+  /// The connector address the code was issued for.
+  resource      String
+  scope         String    @default("")
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  client McpOAuthClient @relation(fields: [clientRowId], references: [id], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientRowId])
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// An access token and its refresh token. Refreshing revokes the row and
+/// writes a new one with the same grantId, so a refresh token used twice can
+/// revoke everything issued from that sign-in.
+model McpOAuthToken {
+  id               String    @id @default(cuid())
+  grantId          String
+  accessTokenHash  String    @unique
+  refreshTokenHash String    @unique
+  clientRowId      String
+  userId           String
+  resource         String
+  scope            String    @default("")
+  accessExpiresAt  DateTime
+  refreshExpiresAt DateTime
+  revokedAt        DateTime?
+  lastUsedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  client McpOAuthClient @relation(fields: [clientRowId], references: [id], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+  @@index([clientRowId])
+  @@index([userId])
+  @@index([refreshExpiresAt])
+}
+
+/// One row per connector tool call: who asked what, through which AI app.
+/// Kept when the user is deleted (userId becomes null).
+model McpToolCallLog {
+  id         String   @id @default(cuid())
+  /// Which connector answered, e.g. "sales".
+  app        String
+  userId     String?
+  /// Scalar copy of the AI app's name; deliberately no foreign key.
+  clientName String?
+  tool       String
+  arguments  Json?
+  rowCount   Int?
+  durationMs Int
+  error      String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([tool, createdAt])
 }
 
 // ---- Notifications (owner: gateway) ----
