@@ -902,6 +902,9 @@ model Assembly {
   assemblyDate        DateTime? @db.Date
   market              String    @default("")
   clientName          String    @default("")
+  /// End client when the job is booked under someone else's name (e.g. an agency):
+  /// the company whose site the crew visits. Empty when there is none. App-only.
+  endClientName       String    @default("")
   channelType         String    @default("")
   deliveryPartnerName String    @default("")
   installPartnerName  String    @default("")
