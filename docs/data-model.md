@@ -829,6 +829,17 @@ is not updated. Apply `scripts/assembly-visit-scope.sql` (two idempotent
 `ADD COLUMN IF NOT EXISTS`, no backfill) before a consumer that selects the columns.
 Rollback is `DROP COLUMN` of both; existing rows lose only the visit override.
 
+## Assembly end client (0.134.0)
+
+`Assembly.endClientName` is text, not null, default `''`. Staff fill it when a job is
+booked under someone else's name, for example a repair booked under an agency whose
+booths stand at another company's office; the assembly app then shows both names
+("End client (via Client)") to staff and partners. Empty means there is no separate end
+client. App-only: it is not written to the Delivery Tracker. Apply
+`scripts/assembly-end-client.sql` (one idempotent `ADD COLUMN IF NOT EXISTS`, no
+backfill) before a consumer that selects the column. Older pinned consumers keep working:
+the column has a default. Rollback is `DROP COLUMN`; only the end-client names are lost.
+
 ## Sales revenue targets (0.111.0)
 
 `SalesRevenueTarget` holds one EUR (excl. VAT) revenue target per `year`, `month` (1–12) and Sales `market`, unique on that triple. The Sales Ops Report (`/numbers/ops-report`) sums the rows for the selected markets and compares won revenue against them; Sales admins edit them in Sales settings. A missing row means no target. `market` is the label stored on `Deal.market`, with no foreign key, and `updatedById` is scalar attribution that survives account deletion. Apply the additive `scripts/sales-revenue-targets.sql` (table, unique index, and SQL-only CHECKs on `month` and `amountEur`) before the Sales release; rollback leaves the unused table in place.
