@@ -3954,6 +3954,7 @@ model FactoryStation {
   panelOrders            FactoryPanelOrder[]
   panelOrderEvents       FactoryPanelOrderEvent[]
   panelOrderScrapReports FactoryPanelOrderScrapReport[]
+  labelPrintJobs         FactoryLabelPrintJob[]
 }
 
 model FactoryBoothModel {
@@ -4196,6 +4197,7 @@ model FactoryProductionEvent {
   workSession      FactoryWorkSession?         @relation(fields: [workSessionId], references: [id])
   pallet           FactoryPallet?              @relation(fields: [palletId], references: [id], onDelete: SetNull)
   kioskScrapReport FactoryPanelScrapReport?
+  labelPrintJobs   FactoryLabelPrintJob[]
 
   @@index([stationId, recordedAt(sort: Desc)])
   @@index([batchId])
@@ -4755,6 +4757,39 @@ model FactoryStationIssue {
 
   @@index([resolvedAt, reportedAt])
   @@index([stationId])
+}
+
+/// Labels for the Zebra printers at final assembly. The server queues one job
+/// per packed tap (and per USA label); the print agent on the factory LAN
+/// claims pending jobs and sends their ZPL to the printer.
+/// status: pending → printing (claimed by the agent) → sent | failed.
+model FactoryLabelPrintJob {
+  id          String    @id @default(cuid())
+  /// The packed tap this label is for; null for a reprint.
+  eventId     String?
+  stationId   String
+  /// Key of the printer in the labelPrinting factory setting.
+  printerKey  String
+  /// panel | usa
+  kind        String
+  /// Labels in zpl (one per packed panel).
+  labelCount  Int       @default(1)
+  zpl         String
+  status      String    @default("pending")
+  attempts    Int       @default(0)
+  error       String?
+  /// Job this one reprints.
+  reprintOfId String?
+  claimedAt   DateTime?
+  sentAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  event   FactoryProductionEvent? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  station FactoryStation          @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, kind])
+  @@index([status, createdAt])
+  @@index([stationId, createdAt(sort: Desc)])
 }
 
 // ---- RP spare parts / panels (owner: rp) ----

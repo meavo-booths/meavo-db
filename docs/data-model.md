@@ -595,6 +595,14 @@ Factory app widened it; [widen-factory-task-override-pk.sql](../scripts/widen-fa
 where `assignedStationId` is already in the primary key. The Prisma compound
 unique input is `batchId_elementId_processStep_assignedStationId`.
 
+**Factory label print jobs.** `FactoryLabelPrintJob` (0.136.0,
+[add-factory-label-print-jobs.sql](../scripts/add-factory-label-print-jobs.sql))
+is the queue for the Zebra label printers at final assembly. The Factory app
+queues one row per packed kiosk tap and label kind (`panel`, `usa`), with the
+ZPL rendered at creation; `(eventId, kind)` is unique, and `eventId` is null for
+reprints (`reprintOfId` names the original). A print agent on the factory LAN
+moves `status` from `pending` to `printing` and then `sent` or `failed`.
+
 **MRP recipe versions and electric kits.** The recipe-version metadata
 (`MrpRecipeVersion.kind`, colours, flags, `introducedOn`, `lockedAt`), the
 `MrpRecipeVersionScope`, `MrpRecipeVersionAmendment` and
