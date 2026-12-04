@@ -1152,6 +1152,9 @@ model AssemblyResolution {
   /// Issue and Closure just before this decision.
   previousIssue   AssemblyIssue
   previousClosure Boolean
+  /// Status just before this decision, so Reopen can restore it (resolving an
+  /// issue sets Status to "Fixed"). Null on decisions made before 0.135.0.
+  previousStatus  String?
   /// Gateway User id of the staff member, and their name at the time. No
   /// foreign key: the record must outlive the account.
   userId          String?
