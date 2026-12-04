@@ -829,6 +829,16 @@ is not updated. Apply `scripts/assembly-visit-scope.sql` (two idempotent
 `ADD COLUMN IF NOT EXISTS`, no backfill) before a consumer that selects the columns.
 Rollback is `DROP COLUMN` of both; existing rows lose only the visit override.
 
+## Assembly resolution: previous Status (0.135.0)
+
+`AssemblyResolution.previousStatus` is nullable text: the job's Status just before a
+staff decision. From this version the assembly app's "Resolve issue" keeps Issue = Yes
+and sets Status to "Fixed" (the issue existed and was fixed), so Reopen needs the earlier
+Status to put back. Null on decisions recorded before the column existed. Apply
+`scripts/assembly-resolution-previous-status.sql` (one idempotent
+`ADD COLUMN IF NOT EXISTS`, no backfill) before a consumer that writes the column.
+Rollback is `DROP COLUMN`.
+
 ## Assembly end client (0.134.0)
 
 `Assembly.endClientName` is text, not null, default `''`. Staff fill it when a job is

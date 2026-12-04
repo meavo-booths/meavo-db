@@ -91,6 +91,7 @@ REPLAY=(
   scripts/add-expense-tracking.sql
   scripts/add-mcp-connector.sql
   scripts/assembly-end-client.sql
+  scripts/assembly-resolution-previous-status.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the
