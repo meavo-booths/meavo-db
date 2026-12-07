@@ -127,6 +127,8 @@ model User {
   inventoryAuditEvents      InventoryAuditEvent[]
   inventoryAllocations      InventoryAllocation[] @relation("InventoryAllocationConfirmer")
 
+  depotWarehouseAccess      DepotWarehouseAccess[]
+
   zeronImportRunsTriggered ZeronImportRun[]        @relation("ZeronImportRunTrigger")
   zeronUnitCostsMarked     ZeronAcceptedUnitCost[] @relation("ZeronAcceptedUnitCostMarker")
 
@@ -7342,4 +7344,48 @@ model CrmEmailEvent {
   @@index([resendEmailId])
   @@index([jobId, occurredAt])
   @@index([eventType, occurredAt])
+}
+
+// ---- Warehouse operations (owner: depot, depot.meavo.app) ----
+
+/// A warehouse in Depot (depot.meavo.app). `modules` is the warehouse's menu,
+/// in order; `homeModule` is where it opens. At most one row is `isDefault`
+/// (partial unique index in scripts/add-depot-warehouses.sql).
+model DepotWarehouse {
+  id         String                 @id @default(cuid())
+  slug       String                 @unique
+  name       String
+  modules    DepotModule[]
+  homeModule DepotModule
+  isDefault  Boolean                @default(false)
+  isActive   Boolean                @default(true)
+  sortOrder  Int                    @default(0)
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
+  access     DepotWarehouseAccess[]
+}
+
+/// What a Depot warehouse can show. Each value is a page in meavo-depot.
+enum DepotModule {
+  EXPORT
+  SPARE_PARTS
+  GOODS_STOCK
+  MATERIALS_STOCK
+  PALLETS
+}
+
+/// Which warehouses a Depot user sees. Depot admins (the Depot tool card's
+/// ADMIN role, or systemRole ADMIN) see every warehouse without a row here.
+model DepotWarehouseAccess {
+  id          String   @id @default(cuid())
+  userId      String
+  warehouseId String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  warehouse DepotWarehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, warehouseId])
+  @@index([warehouseId])
 }

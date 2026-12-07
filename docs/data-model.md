@@ -33,6 +33,7 @@ The schema is organized by owning app with `// ---- <Domain> (owner: <app>) ----
 | Zeron material checker | zeron-material-checker | `ZeronSheetState`, `ZeronImportRun`, `ZeronImportedTab`, `ZeronDeliveryRow`, `ZeronAcceptedUnitCost` (the app keeps its own local schema and never pushes it; MRP reads `ZeronDeliveryRow` with raw SQL) |
 | Dev backlog | dev | `BacklogFamily`, `BacklogApp`, `BacklogItem`, `BacklogItemRelation`, `BacklogLink`, `BacklogComment`, `BacklogAttachment`, `BacklogSubscriber`, `BacklogActivity`, `BacklogOverviewPreference`, `BacklogItemOwner` (engineering backlog at dev.meavo.app) |
 | Showrooms | showroom | `Showroom`, `ShowroomBooth`, `ShowroomNotifyUser`, `ShowroomCheck`, `ShowroomBooking`, `ShowroomSetting` (partner showrooms, the booths on site, who is notified, check-ups, visit bookings and app settings at showroom.meavo.app) |
+| Warehouse operations | depot | `DepotWarehouse`, `DepotWarehouseAccess`, enum `DepotModule` (warehouses, their modules and who sees them at depot.meavo.app) |
 
 The full authoritative matrix is in [README.md](../README.md) § Table ownership.
 
@@ -990,3 +991,15 @@ on every save of the deal or its lines, and its revenue reports subtract
 Apply the additive `scripts/sales-referral-commission.sql` (two enums, seven columns,
 one foreign key, one index) before the Sales consumer reaches an environment. Older
 consumers ignore the columns. Rollback leaves them in place.
+
+## Depot warehouses (0.137.0)
+
+`DepotWarehouse` and `DepotWarehouseAccess`
+([add-depot-warehouses.sql](../scripts/add-depot-warehouses.sql)) belong to
+meavo-depot (depot.meavo.app). A warehouse holds its menu as an ordered
+`DepotModule[]` and the module it opens on (`homeModule`); at most one row is
+`isDefault`, enforced by the partial unique index `DepotWarehouse_one_default`.
+`DepotWarehouseAccess` grants one user one warehouse and cascades with either side.
+Depot admins (the Depot tool card's `ADMIN` role, or `systemRole ADMIN`) see every
+warehouse without rows here. The script creates no rows: Depot seeds its own
+warehouses and edits them in its admin.
