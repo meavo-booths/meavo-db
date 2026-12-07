@@ -93,6 +93,7 @@ REPLAY=(
   scripts/assembly-end-client.sql
   scripts/assembly-resolution-previous-status.sql
   scripts/add-factory-label-print-jobs.sql
+  scripts/add-depot-warehouses.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the
