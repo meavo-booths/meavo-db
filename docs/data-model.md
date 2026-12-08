@@ -33,6 +33,7 @@ The schema is organized by owning app with `// ---- <Domain> (owner: <app>) ----
 | Zeron material checker | zeron-material-checker | `ZeronSheetState`, `ZeronImportRun`, `ZeronImportedTab`, `ZeronDeliveryRow`, `ZeronAcceptedUnitCost` (the app keeps its own local schema and never pushes it; MRP reads `ZeronDeliveryRow` with raw SQL) |
 | Dev backlog | dev | `BacklogFamily`, `BacklogApp`, `BacklogItem`, `BacklogItemRelation`, `BacklogLink`, `BacklogComment`, `BacklogAttachment`, `BacklogSubscriber`, `BacklogActivity`, `BacklogOverviewPreference`, `BacklogItemOwner` (engineering backlog at dev.meavo.app) |
 | Showrooms | showroom | `Showroom`, `ShowroomBooth`, `ShowroomNotifyUser`, `ShowroomCheck`, `ShowroomBooking`, `ShowroomSetting` (partner showrooms, the booths on site, who is notified, check-ups, visit bookings and app settings at showroom.meavo.app) |
+| Warehouse operations | depot | `DepotWarehouse`, `DepotWarehouseAccess`, `DepotPalletAuditLog`, enums `DepotModule`, `DepotWarehouseRole` (warehouses, their modules, who sees them, and who changed which pallet at depot.meavo.app) |
 
 The full authoritative matrix is in [README.md](../README.md) § Table ownership.
 
@@ -990,3 +991,36 @@ on every save of the deal or its lines, and its revenue reports subtract
 Apply the additive `scripts/sales-referral-commission.sql` (two enums, seven columns,
 one foreign key, one index) before the Sales consumer reaches an environment. Older
 consumers ignore the columns. Rollback leaves them in place.
+
+## Depot warehouses (0.137.0)
+
+`DepotWarehouse` and `DepotWarehouseAccess`
+([add-depot-warehouses.sql](../scripts/add-depot-warehouses.sql)) belong to
+meavo-depot (depot.meavo.app). A warehouse holds its menu as an ordered
+`DepotModule[]` and the module it opens on (`homeModule`); at most one row is
+`isDefault`, enforced by the partial unique index `DepotWarehouse_one_default`.
+`DepotWarehouseAccess` grants one user one warehouse and cascades with either side.
+Depot admins (the Depot tool card's `ADMIN` role, or `systemRole ADMIN`) see every
+warehouse without rows here. The script creates no rows: Depot seeds its own
+warehouses and edits them in its admin.
+
+## Depot pallets (0.138.0)
+
+[add-depot-pallet-history.sql](../scripts/add-depot-pallet-history.sql) adds
+`DepotWarehouseAccess.role` (enum `DepotWarehouseRole`, `MEMBER` by default, so
+existing grants keep their meaning) and `DepotPalletAuditLog`. Depot's Палети page
+reads Factory's `FactoryPallet` and `FactoryPalletLine`, and writes them when a
+warehouse accepts a pallet (`location` = `topoli`, not ready, no destination),
+sends one back, empty or loaded (`location` = `traveling`, `destination` =
+`aksakovo`), or a warehouse admin edits its place or contents.
+
+[add-factory-pallet-destination.sql](../scripts/add-factory-pallet-destination.sql)
+adds `FactoryPallet.destination`: where a pallet on the road is going. Whoever puts
+a pallet on the road sets it (Meavo-Factory `topoli`, Depot `aksakovo`, later
+Depot's Export a customer) and any other place clears it. Null on the road means
+`topoli`, the only destination before this column. `readyForTransport` only means
+ready to ship from Аксаково; it says nothing about direction. This is a documented exception to "write only your own tables":
+Depot keeps Factory's rules (contents only through lines, `qty` re-summed under the
+pallet row lock). Every such write adds one `DepotPalletAuditLog` row with the
+actor, the action and only the changed values. The log has no foreign keys, so it
+outlives deleted users and warehouses; `palletCode` and `actorName` are copies.

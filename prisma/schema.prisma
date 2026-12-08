@@ -127,6 +127,8 @@ model User {
   inventoryAuditEvents      InventoryAuditEvent[]
   inventoryAllocations      InventoryAllocation[] @relation("InventoryAllocationConfirmer")
 
+  depotWarehouseAccess      DepotWarehouseAccess[]
+
   zeronImportRunsTriggered ZeronImportRun[]        @relation("ZeronImportRunTrigger")
   zeronUnitCostsMarked     ZeronAcceptedUnitCost[] @relation("ZeronAcceptedUnitCostMarker")
 
@@ -4351,6 +4353,12 @@ model FactoryPallet {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @default(now()) @updatedAt
   location          String    @default("aksakovo")
+  /// Where a pallet on the road ("traveling") is going: "topoli", "aksakovo",
+  /// later a customer from Depot's Export. Set by whoever puts it on the road
+  /// (Factory: "topoli"; Depot: "aksakovo") and cleared on any other place.
+  /// Null on the road means "topoli" (pallets moved before this column).
+  /// scripts/add-factory-pallet-destination.sql.
+  destination       String?
   readyForTransport Boolean   @default(false)
   readyAt           DateTime?
   lastUsedAt        DateTime?
@@ -7342,4 +7350,81 @@ model CrmEmailEvent {
   @@index([resendEmailId])
   @@index([jobId, occurredAt])
   @@index([eventType, occurredAt])
+}
+
+// ---- Warehouse operations (owner: depot, depot.meavo.app) ----
+
+/// A warehouse in Depot (depot.meavo.app). `modules` is the warehouse's menu,
+/// in order; `homeModule` is where it opens. At most one row is `isDefault`
+/// (partial unique index in scripts/add-depot-warehouses.sql).
+model DepotWarehouse {
+  id         String                 @id @default(cuid())
+  slug       String                 @unique
+  name       String
+  modules    DepotModule[]
+  homeModule DepotModule
+  isDefault  Boolean                @default(false)
+  isActive   Boolean                @default(true)
+  sortOrder  Int                    @default(0)
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
+  access     DepotWarehouseAccess[]
+}
+
+/// What a Depot warehouse can show. Each value is a page in meavo-depot.
+enum DepotModule {
+  EXPORT
+  SPARE_PARTS
+  GOODS_STOCK
+  MATERIALS_STOCK
+  PALLETS
+}
+
+/// Which warehouses a Depot user sees. Depot admins (the Depot tool card's
+/// ADMIN role, or systemRole ADMIN) see every warehouse without a row here.
+/// `role` ADMIN makes the user an admin of this one warehouse (for example,
+/// editing pallet contents in Палети).
+model DepotWarehouseAccess {
+  id          String             @id @default(cuid())
+  userId      String
+  warehouseId String
+  role        DepotWarehouseRole @default(MEMBER)
+  createdById String?
+  createdAt   DateTime           @default(now())
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  warehouse DepotWarehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, warehouseId])
+  @@index([warehouseId])
+}
+
+/// A user's role in one Depot warehouse.
+enum DepotWarehouseRole {
+  MEMBER
+  ADMIN
+}
+
+/// Who changed what on a Factory pallet from Depot, and when: accepting it in
+/// a warehouse, sending it back to Аксаково, or a warehouse admin editing its
+/// place or contents. Only the
+/// changed values are kept. `changes` is an array of { field, before, after };
+/// a contents line is the field "line:<elementCode>|<batchCode>|<colorCode>"
+/// with its qty before and after. Plain ids, no foreign keys, so the history
+/// outlives a renamed pallet, a deleted user or a removed warehouse;
+/// `palletCode` and `actorName` are copies taken at the time.
+model DepotPalletAuditLog {
+  id          String   @id @default(cuid())
+  palletId    String
+  palletCode  String
+  warehouseId String?
+  actorUserId String?
+  actorName   String?
+  /// "ACCEPT" | "SEND" | "EDIT".
+  action      String
+  changes     Json
+  createdAt   DateTime @default(now())
+
+  @@index([palletId, createdAt])
+  @@index([warehouseId, createdAt])
 }
