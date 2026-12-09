@@ -4077,7 +4077,13 @@ model FactoryProductionBatch {
   /// Reason shown while the batch is paused (scripts/add-factory-floor-tables.sql).
   pauseNote         String?
   /// Master batch with the same code (scripts/add-production-batch-master.sql).
-  productionBatchId String?            @unique
+  /// Not unique since 0.139.0: the parts of a mixed-model batch share one master
+  /// (scripts/add-factory-batch-parts.sql).
+  productionBatchId String?
+  /// Sheet batch code when this row is one model's part of a mixed-model batch
+  /// (batchCode "ABX2-SO", sheetBatchCode "ABX2"); null when batchCode is the
+  /// sheet code itself (scripts/add-factory-batch-parts.sql).
+  sheetBatchCode    String?
 
   boothModel       FactoryBoothModel             @relation(fields: [boothModelId], references: [id])
   productionBatch   ProductionBatch?              @relation(fields: [productionBatchId], references: [id], onDelete: SetNull)
@@ -4093,6 +4099,8 @@ model FactoryProductionBatch {
   palletLines       FactoryPalletLine[]
 
   @@index([status])
+  @@index([productionBatchId])
+  @@index([sheetBatchCode])
 }
 
 /// Batch × colour lines.
@@ -5829,7 +5837,7 @@ model ProductionBatch {
   site           FactorySite             @relation(fields: [siteId], references: [id], onDelete: Restrict)
   family         BoothFamily?            @relation(fields: [familyCode], references: [code], onDelete: Restrict)
   planningBatch  FactoryPlanningBatch?
-  factoryBatch   FactoryProductionBatch?
+  factoryBatches FactoryProductionBatch[]
   mrpBatch       MrpManufacturingBatch?
   inventoryBatch InventoryBatch?
   units          InventoryUnit[]
