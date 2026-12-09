@@ -1890,6 +1890,7 @@ model Deal {
   showroomBooking  ShowroomBooking? @relation(fields: [showroomBookingId], references: [id], onDelete: SetNull)
   contacts         DealContact[]
   lineItems        QuoteLineItem[]
+  pricingComparison QuotePricingComparison?
   boothUnits       BoothUnit[]
   assemblies       Assembly[]
   auditLogs        DealAuditLog[]
@@ -2149,6 +2150,16 @@ model DealContact {
   deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
 
   @@index([dealId])
+}
+
+/// Sales' frozen catalog prices and last comparable pre-tax totals for an open quote.
+model QuotePricingComparison {
+  dealId        String  @id
+  deal          Deal    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  baseline      Json
+  expectedTotal Decimal @db.Decimal(24, 2)
+  quotedTotal   Decimal @db.Decimal(24, 2)
+  revision      Int
 }
 
 model QuoteLineItem {
