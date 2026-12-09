@@ -1,0 +1,9 @@
+BEGIN;
+CREATE TABLE IF NOT EXISTS "QuotePricingComparison" (
+  "dealId" TEXT PRIMARY KEY REFERENCES "Deal"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "baseline" JSONB NOT NULL,
+  "expectedTotal" DECIMAL(24,2) NOT NULL,
+  "quotedTotal" DECIMAL(24,2) NOT NULL,
+  "revision" INTEGER NOT NULL
+);
+COMMIT;
