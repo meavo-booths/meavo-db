@@ -506,8 +506,13 @@ rerun. Versions (`BoothFamilyVersion`) follow in release 2.
 month, planned quantity and dates, US flag and a `ProductionBatchStatus`
 (`PROPOSED`, `PLANNED`, `IN_PRODUCTION`, `PARTIALLY_READY`, `READY`,
 `CANCELLED`). `FactoryPlanningBatch`, `FactoryProductionBatch`,
-`MrpManufacturingBatch` and `InventoryBatch` each gain a unique nullable
-`productionBatchId` (`ON DELETE SET NULL`). The backfill creates master rows from
+`MrpManufacturingBatch` and `InventoryBatch` each gain a nullable
+`productionBatchId` (`ON DELETE SET NULL`), unique except on
+`FactoryProductionBatch`: since 0.139.0 a batch whose booths are of more than
+one model (`ABX2`: one C2, C4, SO and SW) is scheduled by Factory as one
+`FactoryProductionBatch` per model, `batchCode` `ABX2-C2`, `ABX2-SO` and so on,
+each with `sheetBatchCode` `ABX2` and the same master. `sheetBatchCode` is null
+when `batchCode` is the sheet code itself. The backfill creates master rows from
 planning batches first, then Factory production codes, then MRP names that are
 plain codes, then Inventory batch numbers; satellite MRP rows such as
 `AB-VB202/VB203` get no master row. The status is the most advanced state any

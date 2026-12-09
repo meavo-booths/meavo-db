@@ -97,6 +97,7 @@ REPLAY=(
   scripts/add-depot-pallet-history.sql
   scripts/add-factory-pallet-destination.sql
   scripts/swap-ab215-trolley-panels-2026-12.sql
+  scripts/add-factory-batch-parts.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the
@@ -109,6 +110,10 @@ NOT_REPLAYED=(
 # names the REPLAY script that performs it; any other DROP, RENAME, SET NOT NULL or
 # type change still fails step 1, including a different change to the same object.
 REVIEWED=(
+  # scripts/add-factory-batch-parts.sql: the parts of a mixed-model batch share one
+  # master, so the unique index becomes a plain one (same column, re-created as
+  # FactoryProductionBatch_productionBatchId_idx); dropping uniqueness loses no rows.
+  'DROP INDEX "FactoryProductionBatch_productionBatchId_key";'
   # scripts/widen-factory-task-override-pk.sql: adds the NOT NULL assignedStationId to
   # the primary key, so existing rows stay unique; production already has this key.
   'ALTER TABLE "FactoryScheduleTaskOverride" DROP CONSTRAINT "FactoryScheduleTaskOverride_pkey", ADD CONSTRAINT "FactoryScheduleTaskOverride_pkey" PRIMARY KEY ("batchId", "elementId", "processStep", "assignedStationId");'
