@@ -7357,7 +7357,7 @@ model CrmEmailRule {
   scope          String
   /// Trigger or anchor event, e.g. "BOOKING_REQUESTED", "BOOKING_CONFIRMED",
   /// "BOOKING_DECLINED", "BOOKING_CANCELLED", "BOOKING_RESCHEDULED",
-  /// "BEFORE_APPOINTMENT", "AFTER_APPOINTMENT".
+  /// "BEFORE_APPOINTMENT", "AFTER_APPOINTMENT", "AFTER_EMAIL_SENT".
   triggerEvent   String
   /// Offset in minutes relative to anchor timestamp (0 = immediate, -1440 = 24h before, +60 = 1h after).
   offsetMinutes  Int      @default(0)
@@ -7365,6 +7365,18 @@ model CrmEmailRule {
   templateKey    String
   /// Optional showroom-specific override; null applies across all showrooms.
   showroomId     String?
+  /// For AFTER_EMAIL_SENT rules: the parent CrmEmailRule.key whose send anchors this email.
+  parentRuleKey      String?
+  /// When true, skip sending if the visitor has already replied to any email on this booking.
+  stopIfReplied      Boolean  @default(false)
+  /// When true, defer sends outside the configured local working-hours window to the next opening time.
+  workingHoursOnly   Boolean  @default(false)
+  /// Local window start in HH:MM (24h, showroom timezone) when workingHoursOnly is true.
+  windowStartTime    String   @default("09:00")
+  /// Local window end in HH:MM (24h, showroom timezone) when workingHoursOnly is true.
+  windowEndTime      String   @default("17:30")
+  /// When true (with workingHoursOnly), skip Saturday/Sunday and defer to Monday windowStartTime.
+  weekdaysOnly       Boolean  @default(true)
   /// Attach an .ics calendar invite when sending this rule.
   attachCalendar Boolean  @default(false)
   enabled        Boolean  @default(true)
@@ -7375,6 +7387,7 @@ model CrmEmailRule {
   showroom Showroom? @relation(fields: [showroomId], references: [id], onDelete: Cascade)
 
   @@index([scope, triggerEvent, enabled])
+  @@index([scope, parentRuleKey, enabled])
   @@index([showroomId])
 }
 
