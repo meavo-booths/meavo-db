@@ -3956,6 +3956,8 @@ model FactoryStation {
   devices           FactoryDevice[]
   cncMachines       FactoryCncMachineMap[]
   cncDailySummaries FactoryCncDailySummary[]
+  cncRuns           FactoryCncRun[]
+  cncImportFiles    FactoryCncImportFile[]
   taskOverrides     FactoryScheduleTaskOverride[]
   panelScrapReports FactoryPanelScrapReport[]
   stationIssues     FactoryStationIssue[]
@@ -4303,20 +4305,104 @@ model FactoryCncMachineMap {
   station FactoryStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
 }
 
+/// One machine's day. Since 0.141.0 the Factory app computes it from FactoryCncRun:
+/// every planned second of the day falls into exactly one of run (cutting + overrun),
+/// changeover, stop, late start or early finish. The seconds columns are null on rows
+/// from the older pasted import.
 model FactoryCncDailySummary {
-  id              String   @id @default(cuid())
-  stationId       String
-  summaryDate     DateTime @db.Date
-  activeFraction  Decimal? @db.Decimal(6, 4)
-  partsCount      Int      @default(0)
-  intervalMinutes Int?
-  pctFromBest     Decimal? @db.Decimal(6, 4)
-  rawJson         Json?
-  createdAt       DateTime @default(now())
+  id                  String    @id @default(cuid())
+  stationId           String
+  summaryDate         DateTime  @db.Date
+  /// Run time as a share of planned time.
+  activeFraction      Decimal?  @db.Decimal(6, 4)
+  /// Program runs that day.
+  partsCount          Int       @default(0)
+  intervalMinutes     Int?
+  pctFromBest         Decimal?  @db.Decimal(6, 4)
+  /// { stops: [{ from, to, seconds, before, after }] } for stops of the day.
+  rawJson             Json?
+  createdAt           DateTime  @default(now())
+  /// Planned working time of the day, breaks excluded.
+  plannedSeconds      Int?
+  /// Planned time during which a program was running.
+  runSeconds          Int?
+  /// The part of runSeconds covered by the programs' theoretical time.
+  cuttingSeconds      Int?
+  /// runSeconds - cuttingSeconds: time the programs took beyond their theoretical time.
+  overrunSeconds      Int?
+  /// Gaps between runs shorter than the stop threshold.
+  changeoverSeconds   Int?
+  /// Gaps between runs at or above the stop threshold.
+  stopSeconds         Int?
+  stopCount           Int?
+  /// Planned time before the first run of the day.
+  lateStartSeconds    Int?
+  /// Planned time after the last run of the day.
+  earlyFinishSeconds  Int?
+  /// Run time outside the planned day.
+  outsideHoursSeconds Int?
+  firstStartAt        DateTime?
+  lastEndAt           DateTime?
 
   station FactoryStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
 
   @@unique([stationId, summaryDate])
+}
+
+/// One program run from a CNC machine's daily work log. The unique key makes an import
+/// repeatable: the same run from a second file or a pasted copy is skipped.
+model FactoryCncRun {
+  id                 String   @id @default(cuid())
+  stationId          String
+  /// Factory calendar day (Europe/Sofia) the run started on.
+  runDate            DateTime @db.Date
+  startedAt          DateTime
+  endedAt            DateTime
+  programName        String
+  /// Panel size as logged, e.g. 1023x2170x25.3.
+  dimensions         String?
+  /// Table area from the log (AD, IJ, IL, ...); empty when the log has none.
+  area               String   @default("")
+  /// Column "V" of the log (11 or 0). Kept as logged; its meaning is not confirmed.
+  statusCode         Int?
+  /// "Actual T" of the log.
+  actualSeconds      Int
+  /// "Theoretical T" of the log.
+  theoreticalSeconds Int
+  importFileId       String?
+  createdAt          DateTime @default(now())
+
+  station    FactoryStation        @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  importFile FactoryCncImportFile? @relation(fields: [importFileId], references: [id], onDelete: SetNull)
+
+  @@unique([stationId, startedAt, programName, area])
+  @@index([stationId, runDate])
+}
+
+/// Import log: one row per CNC work-log file (or per history import from the sheet).
+model FactoryCncImportFile {
+  id            String    @id @default(cuid())
+  /// drive | sheet-history
+  source        String
+  /// Google Drive file id; null for a history import.
+  driveFileId   String?   @unique
+  fileName      String
+  /// Null when the machine could not be told from the file name.
+  stationId     String?
+  /// Day in the file name.
+  fileDate      DateTime? @db.Date
+  rowsRead      Int       @default(0)
+  rowsInserted  Int       @default(0)
+  rowsDuplicate Int       @default(0)
+  /// ok | error
+  status        String
+  error         String?
+  importedAt    DateTime  @default(now())
+
+  station FactoryStation? @relation(fields: [stationId], references: [id], onDelete: SetNull)
+  runs    FactoryCncRun[]
+
+  @@index([importedAt(sort: Desc)])
 }
 
 // Floor tables that the Factory app used to create at runtime, declared the way
