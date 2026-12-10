@@ -99,6 +99,8 @@ REPLAY=(
   scripts/swap-ab215-trolley-panels-2026-12.sql
   scripts/add-factory-batch-parts.sql
   scripts/quote-pricing-comparison.sql
+  scripts/add-factory-cnc-runs.sql
+  scripts/add-crm-rule-scheduling-controls.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the

@@ -609,6 +609,19 @@ ZPL rendered at creation; `(eventId, kind)` is unique, and `eventId` is null for
 reprints (`reprintOfId` names the original). A print agent on the factory LAN
 moves `status` from `pending` to `printing` and then `sent` or `failed`.
 
+**Factory CNC runs.** `FactoryCncRun` and `FactoryCncImportFile` (0.141.0,
+[add-factory-cnc-runs.sql](../scripts/add-factory-cnc-runs.sql)) hold the work
+logs of the CNC machines. The Factory app imports each machine's daily log file
+from Google Drive: one `FactoryCncRun` per program run, unique on
+`(stationId, startedAt, programName, area)` so the same run from a second file
+is skipped, and one `FactoryCncImportFile` per file as the import log.
+`FactoryCncDailySummary` gained nullable seconds columns for the day breakdown
+(`plannedSeconds`, `runSeconds`, `cuttingSeconds`, `overrunSeconds`,
+`changeoverSeconds`, `stopSeconds`, `stopCount`, `lateStartSeconds`,
+`earlyFinishSeconds`, `outsideHoursSeconds`, `firstStartAt`, `lastEndAt`); the
+app recomputes a machine's day from its runs after every import. Rows written by
+the older pasted import keep these columns null.
+
 **MRP recipe versions and electric kits.** The recipe-version metadata
 (`MrpRecipeVersion.kind`, colours, flags, `introducedOn`, `lockedAt`), the
 `MrpRecipeVersionScope`, `MrpRecipeVersionAmendment` and
