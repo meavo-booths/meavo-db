@@ -1042,3 +1042,14 @@ Depot keeps Factory's rules (contents only through lines, `qty` re-summed under 
 pallet row lock). Every such write adds one `DepotPalletAuditLog` row with the
 actor, the action and only the changed values. The log has no foreign keys, so it
 outlives deleted users and warehouses; `palletCode` and `actorName` are copies.
+
+## Factory pallet order lines (0.143.0)
+
+[add-factory-pallet-order-lines.sql](../scripts/add-factory-pallet-order-lines.sql)
+adds `FactoryPalletOrderLine`: how many panels of one `FactoryPanelOrder`
+(a replacement RP or internal production IP panel) a pallet carries, one row per
+pallet and order. Those panels have no element or colour id, so they are kept out
+of `FactoryPalletLine`, which keeps its required element and its readers. Factory
+writes the rows from the admin Палети dialog and from the kiosk's RP/IP screen, and
+`FactoryPallet.qty` counts both tables. An order with panels on a pallet cannot be
+deleted (`ON DELETE RESTRICT`); the rows go with their pallet.
