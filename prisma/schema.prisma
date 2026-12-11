@@ -4474,6 +4474,7 @@ model FactoryPallet {
   color            FactoryColor?            @relation(fields: [colorId], references: [id], onDelete: SetNull)
   lastStation      FactoryStation?          @relation(fields: [lastStationId], references: [id], onDelete: SetNull)
   lines            FactoryPalletLine[]
+  orderLines       FactoryPalletOrderLine[]
   holds            FactoryPalletHold[]
   productionEvents FactoryProductionEvent[]
 
@@ -4498,6 +4499,26 @@ model FactoryPalletLine {
   color   FactoryColor?           @relation(fields: [colorId], references: [id], onDelete: SetNull)
 
   @@index([palletId])
+}
+
+/// Replacement (RP) and internal production (IP) panels on a pallet: how many
+/// panels of one FactoryPanelOrder it carries. Those panels have no element or
+/// colour id, so they are kept apart from FactoryPalletLine, whose readers need
+/// an element. FactoryPallet.qty counts both tables.
+/// scripts/add-factory-pallet-order-lines.sql.
+model FactoryPalletOrderLine {
+  id           String   @id @default(cuid())
+  palletId     String
+  panelOrderId String
+  qty          Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  pallet     FactoryPallet     @relation(fields: [palletId], references: [id], onDelete: Cascade)
+  panelOrder FactoryPanelOrder @relation(fields: [panelOrderId], references: [id], onDelete: Restrict)
+
+  @@unique([palletId, panelOrderId])
+  @@index([panelOrderId])
 }
 
 /// A station's claim on a pallet while it loads it.
@@ -4562,6 +4583,7 @@ model FactoryPanelOrder {
   station      FactoryStation?                @relation(fields: [stationId], references: [id], onDelete: SetNull)
   events       FactoryPanelOrderEvent[]
   scrapReports FactoryPanelOrderScrapReport[]
+  palletLines  FactoryPalletOrderLine[]
 
   @@unique([sourceKind, sourceId])
   @@index([stationId, sortOrder])
