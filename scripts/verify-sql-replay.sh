@@ -102,6 +102,7 @@ REPLAY=(
   scripts/add-factory-cnc-runs.sql
   scripts/add-crm-rule-scheduling-controls.sql
   scripts/add-factory-pallet-order-lines.sql
+  scripts/add-zeron-delivery-details.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the
