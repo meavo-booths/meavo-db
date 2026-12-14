@@ -3247,6 +3247,7 @@ model MrpBoothModel {
   electricAssemblies   MrpElectricAssembly[]
   electricModules      MrpElectricModule[]
   recipeVersions       MrpRecipeVersion[]
+  assemblyBoxVersions  MrpAssemblyBoxVersion[]
 }
 
 /// Checklist column on batch Опаковане tab (Таван, Под, …) per model.
@@ -3321,6 +3322,7 @@ model MrpMaterial {
   inventoryCounts      MrpInventoryCount[]
   rpPartMaps           RpPartMrpMap[]
   electricModuleLines  MrpElectricModuleLine[]
+  assemblyBoxLines     MrpAssemblyBoxLine[]
 
   @@index([name])
   @@index([isActive])
@@ -3470,6 +3472,7 @@ model MrpRecipeVersion {
   scopes            MrpRecipeVersionScope[]
   amendments        MrpRecipeVersionAmendment[]
   documentLinks     MrpRecipeVersionDocumentLink[]
+  assemblyBoxLink   MrpRecipeVersionAssemblyBox?
 
   @@unique([boothModelId, label])
   @@index([boothModelId, status])
@@ -3610,6 +3613,76 @@ model MrpRecipeVersionElectric {
 
   @@unique([recipeVersionId, kind])
   @@index([assemblyVersionId])
+}
+
+/// Assembly box (монтажна кутия / кутия за обков): the loose parts packed and shipped
+/// with each booth of a model (inner handle, screws, bolts, hex keys, the box). One
+/// version sequence per model (K1, K2, …): draft → ready (published, never edited
+/// again) → archived. Issued when the booth first leaves the factory site, never at
+/// build (scripts/add-mrp-assembly-boxes.sql).
+model MrpAssemblyBoxVersion {
+  id              String                 @id @default(cuid())
+  boothModelId    String
+  label           String
+  status          MrpRecipeVersionStatus @default(draft)
+  /// Why this version exists; shown in the version history.
+  reason          String?
+  introducedOn    DateTime?
+  publishedAt     DateTime?
+  /// User.id of the publisher (no foreign key).
+  publishedById   String?
+  /// The version this one was copied from.
+  sourceVersionId String?
+  /// User.id of the creator (no foreign key).
+  createdById     String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @default(now()) @updatedAt
+
+  boothModel      MrpBoothModel                 @relation(fields: [boothModelId], references: [id], onDelete: Cascade)
+  sourceVersion   MrpAssemblyBoxVersion?        @relation("MrpAssemblyBoxVersionSource", fields: [sourceVersionId], references: [id], onDelete: SetNull)
+  derivedVersions MrpAssemblyBoxVersion[]       @relation("MrpAssemblyBoxVersionSource")
+  lines           MrpAssemblyBoxLine[]
+  recipeLinks     MrpRecipeVersionAssemblyBox[]
+
+  @@unique([boothModelId, label])
+  @@index([boothModelId, status, introducedOn])
+}
+
+/// One material of an assembly box version.
+model MrpAssemblyBoxLine {
+  id         String   @id @default(cuid())
+  versionId  String
+  materialId String
+  /// Empty/null = all exterior colours (as MrpElementBomLine).
+  colour     String?
+  /// null = all markets; default = non-US; US = US booths only.
+  market     String?
+  quantity   Decimal  @db.Decimal(18, 4)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  version  MrpAssemblyBoxVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  material MrpMaterial           @relation(fields: [materialId], references: [id], onDelete: Restrict)
+
+  @@unique([versionId, colour, market, materialId])
+  @@index([materialId])
+}
+
+/// The assembly box version a booth recipe version ships with (N recipe versions →
+/// 1 box version). Booths take the box of the recipe version they were built with.
+model MrpRecipeVersionAssemblyBox {
+  id                   String   @id @default(cuid())
+  recipeVersionId      String   @unique
+  assemblyBoxVersionId String
+  /// User.id of whoever set the link (no foreign key).
+  linkedById           String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @default(now()) @updatedAt
+
+  recipeVersion      MrpRecipeVersion      @relation(fields: [recipeVersionId], references: [id], onDelete: Cascade)
+  assemblyBoxVersion MrpAssemblyBoxVersion @relation(fields: [assemblyBoxVersionId], references: [id], onDelete: Restrict)
+
+  @@index([assemblyBoxVersionId])
 }
 
 /// Explicit batch → version assignment (coverage rules).
@@ -6693,6 +6766,25 @@ model ZeronDeliveryRow {
   sourceTab         String?
   sourceType        ZeronImportSourceType
 
+  // From the deliveries report's document, supplier and price columns (0.144.0).
+  // NULL on rows imported before them. Prices are strings, like unitCost.
+  documentNumber        String? // Документ No: Zeron's accounting document
+  accountingDate        DateTime? // Дата осчетоводяване
+  documentDate          DateTime? // Дата документ: the supplier invoice date
+  supplierCode          String? // Код контрагент
+  supplierName          String? // Име контрагент
+  supplierTaxId         String? // ЕИК/ЕГН
+  supplierInvoiceNumber String? // Коресп. док. No
+  netUnitPrice          String? // Нетна цена: EUR, before extra costs; unitCost includes them
+  originalUnitPrice     String? // Ориг. цена, in the invoice currency
+  currency              String? // Валута of the invoice
+  exchangeRate          String? // Курс used to convert originalUnitPrice to EUR
+  enteredBy             String? // Съставител
+  processCompleted      Boolean? // Приключен процес
+  /// The extra-cost rows folded into extraCost:
+  /// [{ label, amount, supplier, document, accountingDate, processNumber }].
+  extraCostDetails      Json?
+
   importRun ZeronImportRun @relation(fields: [importRunId], references: [id], onDelete: Cascade)
 
   @@index([itemCode])
@@ -6700,6 +6792,7 @@ model ZeronDeliveryRow {
   @@index([processNumber])
   @@index([attachmentPresent])
   @@index([importRunId])
+  @@index([supplierTaxId])
 }
 
 /// Unit costs a user accepted as correct for an item; deliveryRowId has no foreign key in production.
