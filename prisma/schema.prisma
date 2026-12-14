@@ -1752,6 +1752,9 @@ model Deal {
   /// Customer target delivery date agreed on the quote.
   targetDeliveryDate DateTime? @db.Date
 
+  /// Optional lead time quoted to the customer, in whole weeks (1–99).
+  statedLeadTimeWeeks Int?
+
   /// How the booth is delivered to the customer site.
   deliveryType DeliveryType?
 
