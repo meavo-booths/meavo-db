@@ -1053,3 +1053,24 @@ of `FactoryPalletLine`, which keeps its required element and its readers. Factor
 writes the rows from the admin Палети dialog and from the kiosk's RP/IP screen, and
 `FactoryPallet.qty` counts both tables. An order with panels on a pallet cannot be
 deleted (`ON DELETE RESTRICT`); the rows go with their pallet.
+
+## MRP assembly boxes (0.145.0)
+
+[add-mrp-assembly-boxes.sql](../scripts/add-mrp-assembly-boxes.sql) adds the
+assembly box (монтажна кутия / кутия за обков): the loose parts packed and shipped
+with each booth (inner handle, screws, bolts, hex keys, the box itself). Zeron keeps
+them on the booth item; MRP had no booth-level place for them.
+
+- `MrpAssemblyBoxVersion`: one version sequence per `MrpBoothModel` (K1, K2, …),
+  `draft` → `ready` (published, never edited again) → `archived`, reusing
+  `MrpRecipeVersionStatus`. A change to a published box is a new version.
+- `MrpAssemblyBoxLine`: the materials of a version, with `colour` and `market`
+  following the `MrpElementBomLine` conventions (null = all).
+- `MrpRecipeVersionAssemblyBox`: which box version a booth recipe version ships
+  with (N recipe versions → 1 box version). A booth takes the box of the recipe
+  version it was built with; without one, the model's newest published box.
+
+MRP issues the box from stock once per booth, when the booth first leaves the
+factory site, with `production_out` movements whose `referenceId` is
+`assembly-box:<InventoryUnit.id>:<seq>`. It is not part of the electric kit and
+not a packing panel, because both are consumed at build.
