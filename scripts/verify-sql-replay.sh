@@ -105,6 +105,7 @@ REPLAY=(
   scripts/add-zeron-delivery-details.sql
   scripts/add-mrp-assembly-boxes.sql
   scripts/sales-stated-lead-time.sql
+  scripts/sales-interior-finish.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the

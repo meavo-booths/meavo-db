@@ -1351,6 +1351,17 @@ enum ProductFinish {
   STONE_GREEN
 }
 
+/// Acoustic felt specified for a booth, independent of the exterior ProductFinish.
+enum InteriorFinish {
+  LIGHT_TAN
+  LIGHT_GREY
+  DARK_GREY
+  GOLDEN_YELLOW
+  SALMON
+  OLIVE_GREEN
+  SKY_BLUE
+}
+
 enum LineItemDiscountType {
   NONE
   FIXED
@@ -2175,6 +2186,8 @@ model QuoteLineItem {
   /// EUR equivalent of unitPrice at save time (for reporting). Null on legacy rows.
   unitPriceEur  Decimal?      @db.Decimal(12, 2)
   finish        ProductFinish @default(WHITE_STOCK)
+  /// Null for non-booth lines and historical orders with no recorded interior.
+  interiorFinish InteriorFinish?
   finishDetails String        @default("")
   description   String        @default("")
   sortOrder     Int           @default(0)
@@ -2215,6 +2228,8 @@ model BoothUnit {
   dealId        String
   productId     String
   finish        ProductFinish   @default(WHITE_STOCK)
+  /// Snapshot of the requested interior, unknown on historical demand.
+  interiorFinish InteriorFinish?
   finishDetails String          @default("")
   location      String          @default("")
   status        BoothUnitStatus @default(PLANNED)
