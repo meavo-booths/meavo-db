@@ -2675,6 +2675,18 @@ model SalesPriorityFeedback {
   @@index([userId])
 }
 
+/// Sales UI rollout only. Membership never replaces the live Sales access check.
+/// The editor and audience are IDs so removing users never removes a setting.
+model SalesBetaFeature {
+  key         String   @id
+  enabled     Boolean  @default(false)
+  allUsers    Boolean  @default(false)
+  userIds     String[] @default([])
+  revision    Int      @default(1)
+  updatedById String
+  updatedAt   DateTime @updatedAt
+}
+
 /// Independent, Super Admin-only forecast configuration. No live user relationship:
 /// editor attribution and saved forecasts survive account deletion.
 model SalesForecastSettings {
