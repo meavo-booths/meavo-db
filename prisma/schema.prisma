@@ -1308,6 +1308,8 @@ enum PaymentTerms {
   NET_7
   NET_60
   NET_14
+  /// Not agreed yet — quotes only; Sales blocks conversion to a won deal.
+  TBC
 }
 
 enum DealClientType {
@@ -1799,6 +1801,9 @@ model Deal {
 
   /// Optional lead time quoted to the customer, in whole weeks (1–99).
   statedLeadTimeWeeks Int?
+
+  /// Last day the quoted offer is valid. Null = the standard 30 days.
+  validUntil DateTime? @db.Date
 
   /// How the booth is delivered to the customer site.
   deliveryType DeliveryType?
