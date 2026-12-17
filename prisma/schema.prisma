@@ -957,6 +957,8 @@ model Assembly {
   rpRequests      RpRequest[]
   /// Staff decisions that settled or reopened this job (see AssemblyResolution).
   resolutions     AssemblyResolution[]
+  /// The exact booths of a follow-up visit, when staff chose them.
+  exactVisitBooths AssemblyVisitBooth[]
 
   @@index([installPartnerId])
   @@index([assemblyDate])
@@ -1172,6 +1174,38 @@ model AssemblyResolution {
   @@index([assemblyId, createdAt])
 }
 
+/// One exact booth of a follow-up visit (owner: assembly). Assembly.visitBooths keeps the
+/// totals per model; a row here says which booth it is. Both links are optional: a sold
+/// booth Inventory has not matched yet has no ID, and an old booth may be in neither app.
+/// Writing a row never changes BoothUnit.inventoryUnitId, which Inventory owns.
+model AssemblyVisitBooth {
+  id              String   @id @default(cuid())
+  assemblyId      String
+  /// The sold booth. Its ID follows Inventory: once the sale gets a booth, the visit shows it.
+  boothUnitId     String?
+  /// Set when the physical booth was chosen directly, without a sold booth that names it.
+  inventoryUnitId String?
+  /// The booth ID as it was when chosen, or as read from the label. Empty when not known.
+  boothIdText     String   @default("")
+  /// Product name at the time, as in Assembly.visitBooths.
+  productName     String
+  colour          String   @default("")
+  position        Int      @default(0)
+  /// Gateway User id of the staff member who chose it, and their name at the time. No
+  /// foreign key: the record must outlive the account.
+  userId          String?
+  userName        String   @default("")
+  createdAt       DateTime @default(now())
+
+  assembly      Assembly       @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  boothUnit     BoothUnit?     @relation(fields: [boothUnitId], references: [id], onDelete: SetNull)
+  inventoryUnit InventoryUnit? @relation(fields: [inventoryUnitId], references: [id], onDelete: SetNull)
+
+  @@index([assemblyId, position])
+  @@index([boothUnitId])
+  @@index([inventoryUnitId])
+}
+
 model SheetImportState {
   id           String    @id @default("default")
   lastRunAt    DateTime?
@@ -1274,6 +1308,8 @@ enum PaymentTerms {
   NET_7
   NET_60
   NET_14
+  /// Not agreed yet — quotes only; Sales blocks conversion to a won deal.
+  TBC
 }
 
 enum DealClientType {
@@ -1766,6 +1802,9 @@ model Deal {
   /// Optional lead time quoted to the customer, in whole weeks (1–99).
   statedLeadTimeWeeks Int?
 
+  /// Last day the quoted offer is valid. Null = the standard 30 days.
+  validUntil DateTime? @db.Date
+
   /// How the booth is delivered to the customer site.
   deliveryType DeliveryType?
 
@@ -2246,6 +2285,7 @@ model BoothUnit {
   deal    Deal    @relation(fields: [dealId], references: [dealId], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
   inventoryUnit InventoryUnit? @relation(fields: [inventoryUnitId], references: [id], onDelete: SetNull)
+  assemblyVisits AssemblyVisitBooth[]
 
   @@index([dealId])
   @@index([status])
@@ -6365,6 +6405,7 @@ model InventoryUnit {
   factoryUnit       FactoryProductionBoothUnit?
   mrpBatchUnit      MrpBatchUnit?
   salesBoothUnit    BoothUnit?
+  assemblyVisits    AssemblyVisitBooth[]
 
   @@unique([sourceSystem, sourceId])
   @@index([family, finishId, voltage, status])

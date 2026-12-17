@@ -92,6 +92,7 @@ REPLAY=(
   scripts/add-mcp-connector.sql
   scripts/assembly-end-client.sql
   scripts/assembly-resolution-previous-status.sql
+  scripts/add-assembly-visit-booths.sql
   scripts/add-factory-label-print-jobs.sql
   scripts/add-depot-warehouses.sql
   scripts/add-depot-pallet-history.sql
@@ -107,6 +108,7 @@ REPLAY=(
   scripts/sales-stated-lead-time.sql
   scripts/sales-interior-finish.sql
   scripts/fix-ab217-sheet-number-collision-2026-12.sql
+  scripts/sales-quote-tbc-terms-validity.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the
