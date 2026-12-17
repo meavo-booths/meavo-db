@@ -856,6 +856,19 @@ is not updated. Apply `scripts/assembly-visit-scope.sql` (two idempotent
 `ADD COLUMN IF NOT EXISTS`, no backfill) before a consumer that selects the columns.
 Rollback is `DROP COLUMN` of both; existing rows lose only the visit override.
 
+## Assembly visit booths (0.148.0)
+
+`AssemblyVisitBooth` (owner: assembly) names the exact booths a follow-up visit is for.
+`Assembly.visitBooths` keeps the totals per model ("2x Soho") and stays what every
+existing reader uses; a visit without rows here simply has no exact booths chosen.
+`boothUnitId` is the sold booth, whose ID follows Inventory; `inventoryUnitId` is set
+only when a physical booth was chosen directly; `boothIdText` is the ID as it was when
+chosen, or as read from the label. Both links are `ON DELETE SET NULL`, so the text
+outlives a booth row Sales replaces. Writing a row never changes
+`BoothUnit.inventoryUnitId`, which Inventory owns. The rp app reads the rows to offer the
+right booths on an order. Apply `scripts/add-assembly-visit-booths.sql` (one idempotent
+table, no backfill) before a consumer that reads or writes it. Rollback is `DROP TABLE`.
+
 ## Assembly resolution: previous Status (0.135.0)
 
 `AssemblyResolution.previousStatus` is nullable text: the job's Status just before a

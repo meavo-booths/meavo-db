@@ -92,6 +92,7 @@ REPLAY=(
   scripts/add-mcp-connector.sql
   scripts/assembly-end-client.sql
   scripts/assembly-resolution-previous-status.sql
+  scripts/add-assembly-visit-booths.sql
   scripts/add-factory-label-print-jobs.sql
   scripts/add-depot-warehouses.sql
   scripts/add-depot-pallet-history.sql
