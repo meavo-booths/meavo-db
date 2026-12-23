@@ -110,6 +110,7 @@ REPLAY=(
   scripts/fix-ab217-sheet-number-collision-2026-12.sql
   scripts/sales-quote-tbc-terms-validity.sql
   scripts/sales-beta-features.sql
+  scripts/add-mrp-zeron-batch-cost.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the
