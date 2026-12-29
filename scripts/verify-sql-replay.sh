@@ -111,6 +111,7 @@ REPLAY=(
   scripts/sales-quote-tbc-terms-validity.sql
   scripts/sales-beta-features.sql
   scripts/add-mrp-zeron-batch-cost.sql
+  scripts/rename-mrp-assembly-boxes-2026-12.sql
   scripts/add-mrp-bom-net-quantity.sql
 )
 
