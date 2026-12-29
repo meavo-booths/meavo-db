@@ -4035,6 +4035,44 @@ model MrpInventoryCount {
   @@index([countDate])
 }
 
+/// What one production process in Zeron cost, imported by mrp from Zeron's two daily
+/// report e-mails („MRP Production costs“ and „MRP Production orders“, last 3 months).
+/// Each import overwrites the row, because Zeron recalculates costs every evening. A
+/// process that has left the reports' date range keeps its last imported figures.
+model MrpZeronBatchCost {
+  id             String   @id @default(cuid())
+  /// Zeron „ID процес“.
+  processId      String   @unique
+  /// Number of the production order as typed in Zeron, e.g. "AB184US" or "El.Ports.Week.40".
+  orderNumber    String
+  /// MRP batch name the order belongs to ("AB184US" -> "AB184"); null for other orders.
+  batchName      String?
+  orderDate      DateTime @db.Date
+  boothCount     Int
+  /// Booths ordered: [{ code, name, quantity }].
+  booths         Json     @default("[]")
+  /// Production documents: [{ number, date, cost }], cost including overhead.
+  documents      Json     @default("[]")
+  /// Semi-finished parts taken from stock, not made in this process: [{ code, name, cost }].
+  stockParts     Json     @default("[]")
+  /// EUR. Materials and goods used in the process, without overhead.
+  materialCost   Decimal  @db.Decimal(18, 2)
+  /// EUR. Total of stockParts at their stock value, which includes their own overhead.
+  stockPartsCost Decimal  @db.Decimal(18, 2)
+  /// EUR. Overhead lines („Доп. разход“), not part of the material cost.
+  overheadCost   Decimal  @db.Decimal(18, 2)
+  /// False while an ordered booth has no production document yet, so the cost is partial.
+  complete       Boolean
+  /// When Zeron sent the two reports this row was built from.
+  costsSentAt    DateTime
+  ordersSentAt   DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([batchName])
+  @@index([orderDate])
+}
+
 // ---- Factory floor (owner: factory) ----
 
 enum FactoryBatchStatus {
