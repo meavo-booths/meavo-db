@@ -111,6 +111,7 @@ REPLAY=(
   scripts/sales-quote-tbc-terms-validity.sql
   scripts/sales-beta-features.sql
   scripts/add-mrp-zeron-batch-cost.sql
+  scripts/add-mrp-bom-net-quantity.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the

@@ -3418,7 +3418,11 @@ model MrpElementBomLine {
   colour         String?
   /// null = all markets; default = non-US; US = US booths only.
   market         String?
+  /// What one booth uses, waste included. Stock deductions and cost read this.
   quantity       Decimal  @db.Decimal(18, 4)
+  /// Quantity before waste, as typed on the recipe page; waste = quantity / netQuantity.
+  /// null = not recorded.
+  netQuantity    Decimal? @db.Decimal(18, 4)
   createdAt      DateTime @default(now())
 
   recipeVersion MrpRecipeVersion? @relation(fields: [recipeVersionId], references: [id], onDelete: Cascade)
