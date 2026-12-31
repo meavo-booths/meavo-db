@@ -113,6 +113,7 @@ REPLAY=(
   scripts/add-mrp-zeron-batch-cost.sql
   scripts/rename-mrp-assembly-boxes-2026-12.sql
   scripts/add-mrp-bom-net-quantity.sql
+  scripts/add-sales-target-revisions.sql
 )
 
 # New scripts that cannot be replayed on a database built from the schema, each with the
